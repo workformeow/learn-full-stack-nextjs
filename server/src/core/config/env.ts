@@ -23,6 +23,8 @@ export const envSchema = z.object({
   DB_USERNAME: z.string(),
   DB_PASSWORD: z.string(),
   DB_DATABASE: z.string(),
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().regex(/^\d+[smhdw]$/),
 })
 
 type Env = z.infer<typeof envSchema>
