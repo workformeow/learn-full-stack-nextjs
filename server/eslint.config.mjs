@@ -23,20 +23,23 @@ const NO_HTTP = {
   group: ['@/core/http', '@/core/http/*'],
   message: 'HTTP plumbing belongs in *.routes.ts.',
 }
-// Add your DB driver/ORM here when a project adopts one.
+// DB types are shared everywhere (the schema is the source of truth); DB access is not.
 const NO_DB = {
-  group: ['@/core/database', '@/core/database/*', 'node:sqlite'],
-  message: 'Go through the repository port; only *.repository.<driver>.ts talks to the DB.',
+  group: ['@/core/database', '@/core/database/*', 'typeorm', 'pg', 'node:sqlite'],
+  allowTypeImports: true,
+  message: 'Only *.repository.ts talks to the DB. Use `import type` for DB types.',
 }
 const NO_FEATURE_INTERNALS = {
   group: ['@/features/*/*'],
   message: 'Import another feature via its public API (@/features/<name>).',
 }
 
+const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports'
+
 /**
  * (files, ...bans) → a config that bans those imports in those files.
- * NO_FEATURE_INTERNALS is always included: a later `no-restricted-imports` config replaces
- * the earlier one instead of merging, so every layer must repeat it.
+ * NO_FEATURE_INTERNALS is always included: a later config for the same rule replaces the
+ * earlier one instead of merging, so every layer must repeat it.
  * @param {string[]} files
  * @param {...Record<string, unknown>} bans
  * @returns {import('eslint').Linter.Config}
@@ -44,7 +47,7 @@ const NO_FEATURE_INTERNALS = {
 const restrictImports = (files, ...bans) => ({
   files,
   rules: {
-    'no-restricted-imports': [
+    [RESTRICTED_IMPORTS]: [
       'error',
       {
         paths: bans.filter((ban) => 'name' in ban),
@@ -121,20 +124,26 @@ export default defineConfig(
         'warn',
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
-      'no-restricted-imports': ['error', { patterns: [NO_FEATURE_INTERNALS] }],
+      'no-restricted-imports': 'off', // replaced by the typescript-eslint version (allowTypeImports)
+      [RESTRICTED_IMPORTS]: ['error', { patterns: [NO_FEATURE_INTERNALS] }],
     },
   },
 
-  // Clean Architecture layers
+  // Feature layers
   restrictImports(
-    ['src/features/**/*.{service,entity,repository}.ts'],
+    ['src/features/**/*.{entity,service}.ts'],
     NO_EXPRESS,
     NO_HTTP_STATUS,
     NO_HTTP,
     NO_DB
   ),
-  restrictImports(['src/features/**/*.repository.*.ts'], NO_EXPRESS),
-  restrictImports(['src/features/**/*.{controller,routes,schema}.ts'], NO_DB),
+  restrictImports(
+    ['src/features/**/*.repository.ts', 'src/features/**/*.repository.*.ts'],
+    NO_EXPRESS,
+    NO_HTTP_STATUS,
+    NO_HTTP
+  ),
+  restrictImports(['src/features/**/*.{schema,controller,routes}.ts'], NO_DB),
 
   // env.ts loads env and logs before the logger exists
   {

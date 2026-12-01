@@ -21,6 +21,7 @@ export const ERRORS = {
   BAD_GATEWAY: 'Bad gateway',
   UNSPECIFIED_FUNCTION: 'Unspecified function',
   INVALID_JSON_BODY: 'Invalid JSON in request body',
+  INVALID_TOKEN: 'Invalid token payload',
 
   notFound: (item: string) => `${item} not found`,
   alreadyExists: (item: string) => `${item} already exists`,

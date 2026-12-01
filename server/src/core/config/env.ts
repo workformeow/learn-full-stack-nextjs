@@ -18,7 +18,15 @@ export const envSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   LOG_FILE: z.stringbool().default(false),
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  DB_HOST: z.string(),
+  DB_PORT: z.coerce.number().int().positive().max(65535),
+  DB_USERNAME: z.string(),
+  DB_PASSWORD: z.string(),
+  DB_DATABASE: z.string(),
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().regex(/^\d+[smhdw]$/),
 })
+
 type Env = z.infer<typeof envSchema>
 
 const parseEnv = (): Env => {

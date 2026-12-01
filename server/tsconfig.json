@@ -22,6 +22,10 @@
 
     /* Type safety (strict already covers noImplicitAny / strictNullChecks / etc.) */
     "strict": true,
+    "strictPropertyInitialization": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
