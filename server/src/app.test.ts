@@ -15,11 +15,12 @@ describe('createApp', () => {
     expect(body.message).toBe(SUCCESS.OK)
   })
 
+  // src/app.test.ts
   it('turns a malformed JSON body into a 400', async () => {
     const res = await request(app)
-      .post('/todos')
+      .post('/api/v1/auth/register')
       .set('Content-Type', 'application/json')
-      .send('{"title": ')
+      .send('{"email": ')
     const body = res.body as AppResponse<undefined>
 
     expect(res.status).toBe(HttpStatus.BAD_REQUEST)
