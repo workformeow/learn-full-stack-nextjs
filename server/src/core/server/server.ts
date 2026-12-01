@@ -7,7 +7,10 @@ let serverInstance: Server | null = null
 let isShuttingDown = false
 
 export const startServer = (app: Express, port: number) => {
-  serverInstance = app.listen(port, () => logger.info(`Server listening at ${env.BASE_URL}`))
+  serverInstance = app.listen(port, () => {
+    logger.info(`Server listening at ${env.BASE_URL}`)
+    logger.info(`Environment: ${env.NODE_ENV}`)
+  })
 
   process.on('unhandledRejection', handleFatalError)
   process.on('uncaughtException', handleFatalError)

@@ -2,16 +2,20 @@
 services:
   api:
     build: .
-    image: node-starter
-    container_name: node-starter
+    image: learn-full-stack-node
+    container_name: learn-full-stack-node
     restart: on-failure:3
     env_file:
       - path: .env
         required: false # run without .env
     environment:
       LOG_FILE: 'false' # containers log to stdout; wins over .env
+      DB_HOST: postgres
     ports:
       - '${PORT:-3000}:${PORT:-3000}'
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       # The slim image has no curl/wget, so use node's built-in fetch.
       test:
@@ -23,3 +27,23 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  postgres:
+    image: postgres:18
+    container_name: learn-full-stack-postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    ports:
+      - '${DB_PORT:-5432}:5432'
+
+    volumes:
+      - db-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 2s
+      retries: 15
+
+volumes:
+  db-postgres-data:
