@@ -7,6 +7,7 @@ export const createAuthRouter = (authController: AuthController) => {
   const router = Router()
 
   router.post('/register', validateRequest(authSchema.register), authController.register)
+  router.post('/login', validateRequest(authSchema.login), authController.login)
 
   return router
 }

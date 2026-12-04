@@ -5,9 +5,14 @@ export type NewUser = Pick<
   'email' | 'password' | 'name' | 'emailVerificationToken' | 'emailVerificationTokenExpires'
 >
 
-export type NormalizedUser = Pick<User, 'id' | 'email' | 'name' | 'isEmailVerified' | 'createdAt'>
+export type PublicUser = Pick<User, 'id' | 'email' | 'name' | 'isEmailVerified' | 'createdAt'>
 
-export type RegisterData = {
-  user: NormalizedUser
+export type UserCredentials = {
+  user: PublicUser
+  passwordHash: string
+}
+
+export type AuthResult = {
+  user: PublicUser
   token: string
 }

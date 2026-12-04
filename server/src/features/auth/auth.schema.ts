@@ -1,6 +1,6 @@
 import z from 'zod'
 import { ERRORS } from '@/shared/consts'
-import { AUTH_MESSAGE } from './auth.const'
+import { AUTH_ERRORS } from './auth.const'
 
 const EMAIL_MAX = 254
 const PASSWORD_MIN = 8
@@ -24,10 +24,10 @@ const newPassword = password
   .min(PASSWORD_MIN, {
     error: ERRORS.minLength('Password', PASSWORD_MIN),
   })
-  .regex(/[a-z]/, AUTH_MESSAGE.PASSWORD_LOWERCASE)
-  .regex(/[A-Z]/, AUTH_MESSAGE.PASSWORD_UPPERCASE)
-  .regex(/\d/, AUTH_MESSAGE.PASSWORD_NUMBER)
-  .regex(/[^A-Za-z0-9]/, AUTH_MESSAGE.PASSWORD_SPECIAL)
+  .regex(/[a-z]/, AUTH_ERRORS.PASSWORD_LOWERCASE)
+  .regex(/[A-Z]/, AUTH_ERRORS.PASSWORD_UPPERCASE)
+  .regex(/\d/, AUTH_ERRORS.PASSWORD_NUMBER)
+  .regex(/[^A-Za-z0-9]/, AUTH_ERRORS.PASSWORD_SPECIAL)
 
 const name = z
   .string({ error: ERRORS.invalidType('Name', 'string or null') })
@@ -43,8 +43,15 @@ const registerBody = z.object({
   name: name,
 })
 
+const loginBody = z.object({
+  email,
+  password,
+})
+
 export const authSchema = {
   register: { body: registerBody },
+  login: { body: loginBody },
 } as const
 
 export type RegisterInput = z.infer<typeof registerBody>
+export type LoginInput = z.infer<typeof loginBody>
