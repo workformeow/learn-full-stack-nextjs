@@ -33,13 +33,18 @@ const NO_FEATURE_INTERNALS = {
   group: ['@/features/*/*'],
   message: 'Import another feature via its public API (@/features/<name>).',
 }
+// core/testing imports Vitest, so app code must never load it (AGENTS.md §6).
+const NO_TESTING = {
+  group: ['@/core/testing', '@/core/testing/*'],
+  message: 'Test helpers import Vitest. Use @/core/testing only in *.test.ts.',
+}
 
 const RESTRICTED_IMPORTS = '@typescript-eslint/no-restricted-imports'
 
 /**
  * (files, ...bans) → a config that bans those imports in those files.
- * NO_FEATURE_INTERNALS is always included: a later config for the same rule replaces the
- * earlier one instead of merging, so every layer must repeat it.
+ * NO_FEATURE_INTERNALS and NO_TESTING are always included: a later config for the same rule
+ * replaces the earlier one instead of merging, so every layer must repeat them.
  * @param {string[]} files
  * @param {...Record<string, unknown>} bans
  * @returns {import('eslint').Linter.Config}
@@ -51,7 +56,7 @@ const restrictImports = (files, ...bans) => ({
       'error',
       {
         paths: bans.filter((ban) => 'name' in ban),
-        patterns: [NO_FEATURE_INTERNALS, ...bans.filter((ban) => 'group' in ban)],
+        patterns: [NO_FEATURE_INTERNALS, NO_TESTING, ...bans.filter((ban) => 'group' in ban)],
       },
     ],
   },
@@ -125,7 +130,7 @@ export default defineConfig(
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
       'no-restricted-imports': 'off', // replaced by the typescript-eslint version (allowTypeImports)
-      [RESTRICTED_IMPORTS]: ['error', { patterns: [NO_FEATURE_INTERNALS] }],
+      [RESTRICTED_IMPORTS]: ['error', { patterns: [NO_FEATURE_INTERNALS, NO_TESTING] }],
     },
   },
 
@@ -137,12 +142,7 @@ export default defineConfig(
     NO_HTTP,
     NO_DB
   ),
-  restrictImports(
-    ['src/features/**/*.repository.ts', 'src/features/**/*.repository.*.ts'],
-    NO_EXPRESS,
-    NO_HTTP_STATUS,
-    NO_HTTP
-  ),
+  restrictImports(['src/features/**/*.repository.ts'], NO_EXPRESS, NO_HTTP_STATUS, NO_HTTP),
   restrictImports(['src/features/**/*.{schema,controller,routes}.ts'], NO_DB),
 
   // env.ts loads env and logs before the logger exists
@@ -157,6 +157,8 @@ export default defineConfig(
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       'no-console': 'off',
+      // tests may use @/core/testing (useTestDb); last, so it replaces the layer bans
+      [RESTRICTED_IMPORTS]: ['error', { patterns: [NO_FEATURE_INTERNALS] }],
     },
   }
 )

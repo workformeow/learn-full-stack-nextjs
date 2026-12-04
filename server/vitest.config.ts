@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { requiredTestEnv } from './src/core/config/env.fixture'
+import { requiredTestEnv } from './src/core/testing/env'
 
 export default defineConfig({
   resolve: {
@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     env: requiredTestEnv,
+    fileParallelism: false,
+    globalSetup: './src/core/testing/global-setup.ts',
   },
 })

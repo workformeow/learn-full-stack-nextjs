@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { requiredTestEnv } from '@/core/testing'
 import { envSchema } from './env'
-import { requiredTestEnv } from './env.fixture'
 
 describe('envSchema', () => {
   it('fills every optional variable with its default', () => {
@@ -14,6 +14,7 @@ describe('envSchema', () => {
       LOG_LEVEL: 'info',
       LOG_FILE: false,
       SHUTDOWN_TIMEOUT_MS: 10_000,
+      DB_PORT: 5432,
     })
   })
 

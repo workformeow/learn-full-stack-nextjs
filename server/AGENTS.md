@@ -22,6 +22,7 @@ src/
     http/        #   Express middleware: validateRequest, requestLogger, notFoundHandler, errorHandler
     logger/      #   Winston (no Express)
     server/      #   startServer + graceful shutdown (onShutdown)
+    testing/     #   test-only helpers: requiredTestEnv, useTestDb, global-setup (creates/drops testdb); imports Vitest, so app code never imports it
   features/      # one folder per feature
   shared/        # pure building blocks: consts, types, utils (no imports from core/features)
   app.ts         # createApp(): middleware + routes + errorHandler (no listen — tests import it)
@@ -42,18 +43,17 @@ Imports flow one way: `features → core → shared`.
 
 ### Inside a feature
 
-| File                             | Role                                                                       | Must NOT import                                   |
-| -------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- |
-| `<feature>.entity.ts`            | every type of the feature (what it reads, creates, returns)                | Express, `@/core/http`, `HttpStatus`, DB (values) |
-| `<feature>.repository.ts`        | the only file that talks to the DB; maps rows to entities                  | Express, `@/core/http`, `HttpStatus`              |
-| `<feature>.repository.memory.ts` | same type as the repository, backed by a `Map` (service tests)             | same                                              |
-| `<feature>.service.ts`           | business rules, throws domain errors                                       | Express, `@/core/http`, `HttpStatus`, DB (values) |
-| `<feature>.schema.ts`            | Zod schemas grouped per route by `params`/`query`/`body`                   | DB (values)                                       |
-| `<feature>.controller.ts`        | Express handlers; builds the response `data`                               | DB (values)                                       |
-| `<feature>.routes.ts`            | router: `validateRequest(...)` then the handler                            | DB (values)                                       |
-| `<feature>.const.ts`             | `<FEATURE>_MESSAGE` client-facing text                                     | —                                                 |
-| `index.ts`                       | composition root: builds repository → service → controller, exports router | —                                                 |
-| `<feature>.e2e.test.ts`          | one journey through the real `createApp()`                                 | —                                                 |
+| File                      | Role                                                                       | Must NOT import                                   |
+| ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- |
+| `<feature>.entity.ts`     | every type of the feature (what it reads, creates, returns)                | Express, `@/core/http`, `HttpStatus`, DB (values) |
+| `<feature>.repository.ts` | the only file that talks to the DB; maps rows to entities                  | Express, `@/core/http`, `HttpStatus`              |
+| `<feature>.service.ts`    | business rules, throws domain errors                                       | Express, `@/core/http`, `HttpStatus`, DB (values) |
+| `<feature>.schema.ts`     | Zod schemas grouped per route by `params`/`query`/`body`                   | DB (values)                                       |
+| `<feature>.controller.ts` | Express handlers; builds the response `data`                               | DB (values)                                       |
+| `<feature>.routes.ts`     | router: `validateRequest(...)` then the handler                            | DB (values)                                       |
+| `<feature>.const.ts`      | `<FEATURE>_MESSAGE` client-facing text                                     | —                                                 |
+| `index.ts`                | composition root: builds repository → service → controller, exports router | —                                                 |
+| `<feature>.e2e.test.ts`   | one journey through the real `createApp()`                                 | —                                                 |
 
 "DB (values)" = `@/core/database`, `typeorm`, `pg`, `node:sqlite`. **`import type` from them is allowed everywhere**: the schema is the single source of truth for types, while DB access stays in the repository. The column is lint-enforced by `@typescript-eslint/no-restricted-imports` (`allowTypeImports` on `NO_DB`), one `restrictImports(files, ...bans)` line per layer in `eslint.config.mjs`. Don't `eslint-disable` it; move the code.
 
@@ -150,13 +150,18 @@ Then: messages in `SUCCESS`/`ERRORS` or `<feature>.const.ts`; connections regist
 
 - **Write tests only when the developer asks.** A feature "looking done" is not a request.
 - `<name>.test.ts` next to the file. One `describe` per export (e2e: per feature API, e.g. `'auth API'`), one `it` per behavior, named by outcome.
-- **Services:** no mocks — inject a fresh memory repository per test (`create<Feature>Service({ <feature>Repo: createMemory<Feature>Repository(seed) })`).
-- **Repositories:** test against a real Postgres, a clean table per test, covering the row → entity mapping (assert with `toEqual` on the whole object, so an extra column fails) and the `null`/`false` signals.
-- **HTTP:** build an isolated app per test (`express()` + `express.json()` + router on a fresh memory repository + `errorHandler`).
-- **E2E:** `<feature>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests.
+- **Real repository on a real Postgres, clean per test.** Repository, service and HTTP tests run the real `create<Feature>Repository(dataSource)` against Postgres. No hand-written fake repository (e.g. `auth.repository.memory.ts`) and no storage mocks: a fake re-implements the queries, drifts from them, and can't catch what the DB enforces (unique, FK, column types). Don't substitute an emulator (`pg-mem`, PGlite): it isn't the Postgres the app runs on.
+- **Test DB:** the `testdb` database in the Docker Postgres. Run `npm run db:start` before `npm test`; `src/core/testing/global-setup.ts` (Vitest `globalSetup`) drops and recreates `testdb` before the run and drops it after. `requiredTestEnv` points every `DB_*` var at it, so under Vitest the app's own `dataSource` connects there and `synchronize` builds the tables.
+- **`useTestDb()`** from `@/core/testing`, called once at the top of a test file, returns the `DataSource` and registers the hooks: `initialize()` in `beforeAll`, `TRUNCATE <every entity table> RESTART IDENTITY CASCADE` in `beforeEach`, `destroy()` in `afterAll`. `core/testing` imports Vitest, so only `*.test.ts` may import it (lint-enforced by `NO_TESTING` in `eslint.config.mjs`). Only `core/testing/db.ts` knows the engine: moving to Testcontainers locally or a service container in CI means rewriting that file only.
+- **Files run in series:** every file shares `testdb`, so `vitest.config.ts` sets `fileParallelism: false`. To run in parallel later, give each worker its own DB/schema (`VITEST_POOL_ID`) or roll back a transaction per test instead of truncating.
+- **Stub a repository only for what the DB can't produce** (e.g. the driver throwing): a `vi.fn()` for that one method, inside that one test.
+- **Repositories:** cover the row → entity mapping (assert with `toEqual` on the whole object, so an extra column fails) and the `null`/`false` signals.
+- **Services:** wire on the test DB (`create<Feature>Service({ <feature>Repo: create<Feature>Repository(db) })`), seed through the repository, assert business rules and domain errors (`await expect(...).rejects.toThrow(ConflictError)`).
+- **HTTP:** build an isolated app per test (`express()` + `express.json()` + router on the real repository + `errorHandler`). Edge cases (422, 404, 409) live here.
+- **E2E:** `<feature>.e2e.test.ts` runs one main journey (create → … → delete) through the real `createApp()`, so it catches what isolated tests can't: a router not mounted, wrong wiring, middleware order. `app.test.ts` covers app-level wiring only (`/health`, malformed JSON → 400). Keep e2e to the happy path; edge cases belong in controller tests. Don't assume an empty DB: create its own data, use the ids the API returns, and never assert whole-table counts.
 - Assert against constants (`SUCCESS.OK`), not copied strings. Cast `res.body` once to `AppResponse<T>`. Avoid `expect.any(...)` (trips `no-unsafe-assignment`).
 - Mocks: keep `vi.fn()` in typed local variables; type `next` as `vi.fn<(err?: unknown) => void>()`, not `NextFunction`. For values computed from `env` at import time, use `vi.resetModules()` + `vi.doMock('@/core/config', …)` + dynamic `import()`.
-- **Required env vars** (no `.default()`, e.g. secrets): add a fake, low-entropy value to `requiredTestEnv` in `core/config/env.fixture.ts`, the only place. `vitest.config.ts` loads it into `process.env` (so any test importing `env` doesn't `exit(1)`), `env.test.ts` spreads it into every schema case (those parse plain objects), and `names every missing required variable` fails if the fixture and schema disagree. Import the fixture by file path, never through `@/core/config`: the barrel runs `env.ts`, which exits before Vitest has set `test.env`.
+- **Required env vars** (no `.default()`, e.g. secrets): add a fake, low-entropy value to `requiredTestEnv` in `core/testing/env.ts`, the only place; its `DB_*` must match the Docker Postgres user from `.env.example`. `vitest.config.ts` loads it into `process.env`, importing it by file path (the `@/core/testing` barrel loads Vitest, which a config cannot), so any test importing `env` doesn't `exit(1)`), `env.test.ts` spreads it into every schema case (those parse plain objects), and `names every missing required variable` fails if the fixture and schema disagree.
 - `NODE_ENV=test` keeps the logger silent. To assert on logs, create `vi.spyOn(logger, 'log')` inside the `it` and call `vi.restoreAllMocks()` in `afterEach` (a spy made outside the `it` stops recording after the first restore). See `error-handler.test.ts`.
 
 ## 7. Done, commits, git
