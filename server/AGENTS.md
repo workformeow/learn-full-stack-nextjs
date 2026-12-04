@@ -51,7 +51,7 @@ Imports flow one way: `features → core → shared`.
 | `<feature>.schema.ts`     | Zod schemas grouped per route by `params`/`query`/`body`                   | DB (values)                                       |
 | `<feature>.controller.ts` | Express handlers; builds the response `data`                               | DB (values)                                       |
 | `<feature>.routes.ts`     | router: `validateRequest(...)` then the handler                            | DB (values)                                       |
-| `<feature>.const.ts`      | `<FEATURE>_MESSAGE` client-facing text                                     | —                                                 |
+| `<feature>.const.ts`      | `<FEATURE>_SUCCESS` / `<FEATURE>_ERRORS` client-facing text                | —                                                 |
 | `index.ts`                | composition root: builds repository → service → controller, exports router | —                                                 |
 | `<feature>.e2e.test.ts`   | one journey through the real `createApp()`                                 | —                                                 |
 
@@ -105,7 +105,7 @@ A feature with no rules or storage (`health`) is just routes + a plain-function 
 
 **Logging** — use `logger` from `@/core/logger` (plain Winston): `logger.info(message, meta)`, or `logger.log(level, …)` for a runtime level. `meta` is a flat object (`{ id }`), no secrets. Write log text inline at the call. `console.*` only in `env.ts` (runs before the logger). Behavior comes from env: `LOG_LEVEL`, `LOG_FILE` (daily JSON files), `NODE_ENV=test` (silent).
 
-**Messages** — client-facing text comes from `SUCCESS`/`ERRORS` (`@/shared/consts`, flat: `UPPER_CASE` fixed text, `camelCase` builders) or a feature's `<FEATURE>_MESSAGE` in `<feature>.const.ts`. Never inline in responses.
+**Messages** — client-facing text comes from `SUCCESS`/`ERRORS` (`@/shared/consts`, flat: `UPPER_CASE` fixed text, `camelCase` builders) or a feature's `<FEATURE>_SUCCESS` / `<FEATURE>_ERRORS` in `<feature>.const.ts` (same split as the shared ones: success and error text never share an object; `as const`). Never inline in responses.
 
 **HTTP status** — `HttpStatus` enum, never magic numbers, and never in the business layer.
 
