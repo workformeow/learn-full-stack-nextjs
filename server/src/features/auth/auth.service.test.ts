@@ -1,5 +1,6 @@
+import { hash } from 'bcryptjs'
 import { describe, expect, it } from 'vitest'
-import { ConflictError } from '@/core/error'
+import { ConflictError, UnauthorizedError } from '@/core/error'
 import { useTestDb } from '@/core/testing'
 import { ERRORS } from '@/shared/consts'
 import { createAuthRepository } from './auth.repository'
@@ -11,10 +12,20 @@ const authRepo = createAuthRepository(db)
 const authService = createAuthService({ authRepo })
 
 const input: RegisterInput = {
-  email: 'JohnDoe@test.com',
+  email: 'john@test.com',
   password: 'secret123',
   name: 'John Doe',
 }
+
+const PASSWORD = 'Secret123!'
+const seedUser = async (email = 'john@test.com') =>
+  authRepo.create({
+    email,
+    password: await hash(PASSWORD, 4),
+    name: 'John Doe',
+    emailVerificationToken: null,
+    emailVerificationTokenExpires: null,
+  })
 
 describe('authService.register', () => {
   it('creates a user and returns a token', async () => {
@@ -27,9 +38,43 @@ describe('authService.register', () => {
 
   it('throws ConflictError when email already exists', async () => {
     await authService.register(input)
-    const error = await authService.register(input).catch((error: unknown) => error)
+    const error = await authService.register(input).catch((err: unknown) => err)
 
     expect(error).toBeInstanceOf(ConflictError)
     expect((error as ConflictError).message).toBe(ERRORS.alreadyExists('Email'))
+  })
+
+  it('never returns the password in the user', async () => {
+    await authService.register(input)
+    const result = await authService.login({ email: input.email, password: input.password })
+
+    expect(result.user).not.toHaveProperty('password')
+  })
+})
+
+describe('authService.login', () => {
+  it('returns the user and a token for valid credentials', async () => {
+    const user = await seedUser()
+    const result = await authService.login({ email: user.email, password: PASSWORD })
+
+    expect(result.user.id).toBe(user.id)
+    expect(result.token).toBeDefined()
+  })
+
+  it('throws UnauthorizedError for a wrong password', async () => {
+    const user = await seedUser()
+    const error = await authService
+      .login({ email: user.email, password: 'Wrong123!' })
+      .catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(UnauthorizedError)
+  })
+
+  it('throws UnauthorizedError for an unknown email', async () => {
+    const error = await authService
+      .login({ email: 'nobody@test.com', password: PASSWORD })
+      .catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(UnauthorizedError)
   })
 })
