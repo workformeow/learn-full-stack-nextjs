@@ -10,22 +10,34 @@ const splitComma = (value: string): string[] =>
     .map((item) => item.trim())
     .filter(Boolean)
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(AppEnv),
-  PORT: z.coerce.number().int().positive().max(65535).default(3000),
-  BASE_URL: z.string().default('http://localhost:3000'),
-  CORS_ORIGINS: z.string().default('').transform(splitComma),
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  LOG_FILE: z.stringbool().default(false),
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
-  DB_HOST: z.string(),
-  DB_PORT: z.coerce.number().int().positive().max(65535),
-  DB_USERNAME: z.string(),
-  DB_PASSWORD: z.string(),
-  DB_DATABASE: z.string(),
-  JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().regex(/^\d+[smhdw]$/),
-})
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(AppEnv),
+    PORT: z.coerce.number().int().positive().max(65535).default(3000),
+    BASE_URL: z.string().default('http://localhost:3000'),
+    CORS_ORIGINS: z.string().default('').transform(splitComma),
+    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    LOG_FILE: z.stringbool().default(false),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    DB_HOST: z.string(),
+    DB_PORT: z.coerce.number().int().positive().max(65535),
+    DB_USERNAME: z.string(),
+    DB_PASSWORD: z.string(),
+    DB_DATABASE: z.string(),
+    JWT_SECRET: z.string().min(32),
+    JWT_EXPIRES_IN: z.string().regex(/^\d+[smhdw]$/),
+    RESEND_API_KEY: z.string().startsWith('re_').optional(),
+    MAIL_FROM: z.string().min(1),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === AppEnv.PRODUCTION && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY is required in production',
+      })
+    }
+  })
 
 type Env = z.infer<typeof envSchema>
 

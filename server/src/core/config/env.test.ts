@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { requiredTestEnv } from '@/core/testing'
+import { AppEnv } from '@/shared/types'
 import { envSchema } from './env'
 
 describe('envSchema', () => {
@@ -48,10 +49,17 @@ describe('envSchema', () => {
       PORT: '70000',
       LOG_LEVEL: 'trace',
       SHUTDOWN_TIMEOUT_MS: '0',
+      RESEND_API_KEY: 'sk_wrong_prefix',
     })
 
     const fields = result.error?.issues.map((issue) => issue.path[0])
-    expect(fields).toEqual(['NODE_ENV', 'PORT', 'LOG_LEVEL', 'SHUTDOWN_TIMEOUT_MS'])
+    expect(fields).toEqual([
+      'NODE_ENV',
+      'PORT',
+      'LOG_LEVEL',
+      'SHUTDOWN_TIMEOUT_MS',
+      'RESEND_API_KEY',
+    ])
   })
 
   it('names every missing required variable', () => {
@@ -59,5 +67,12 @@ describe('envSchema', () => {
 
     const fields = result.error?.issues.map((issue) => String(issue.path[0])).sort()
     expect(fields).toEqual(Object.keys(requiredTestEnv).sort())
+  })
+
+  it('requires RESEND_API_KEY in production', () => {
+    const result = envSchema.safeParse({ ...requiredTestEnv, NODE_ENV: AppEnv.PRODUCTION })
+
+    const fields = result.error?.issues.map((issue) => issue.path[0])
+    expect(fields).toEqual(['RESEND_API_KEY'])
   })
 })
