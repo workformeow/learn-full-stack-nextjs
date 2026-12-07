@@ -1,12 +1,12 @@
 import { compare, hash } from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
-import { ConflictError, UnauthorizedError } from '@/core/error'
+import { BadRequestError, BusinessRuleError, ConflictError, UnauthorizedError } from '@/core/error'
 import { generateToken } from '@/core/security'
 import { ERRORS } from '@/shared/consts'
 import { AUTH_ERRORS } from './auth.const'
 import type { NewUser, AuthResult } from './auth.entity'
 import type { AuthRepository } from './auth.repository'
-import type { LoginInput, RegisterInput } from './auth.schema'
+import type { LoginInput, RegisterInput, VerifyEmailInput } from './auth.schema'
 
 type AuthServiceDeps = {
   authRepo: AuthRepository
@@ -66,9 +66,23 @@ export const createAuthService = ({ authRepo }: AuthServiceDeps) => {
     return data
   }
 
+  const verifyEmail = async (body: VerifyEmailInput) => {
+    const { token } = body
+
+    const verification = await authRepo.findVerificationByToken(token)
+    if (!verification) throw new BadRequestError(AUTH_ERRORS.INVALID_VERIFICATION_TOKEN)
+
+    if (!verification.expiresAt || verification.expiresAt < new Date()) {
+      throw new BusinessRuleError(AUTH_ERRORS.VERIFICATION_TOKEN_EXPIRED)
+    }
+
+    await authRepo.markEmailVerified(verification.userId)
+  }
+
   return {
     register,
     login,
+    verifyEmail,
   }
 }
 

@@ -1,7 +1,7 @@
 import { HttpStatus } from '@/shared/consts'
 import { createResponse } from '@/shared/utils'
 import { AUTH_SUCCESS } from './auth.const'
-import type { LoginInput, RegisterInput } from './auth.schema'
+import type { LoginInput, RegisterInput, VerifyEmailInput } from './auth.schema'
 import type { AuthService } from './auth.service'
 import type { Request, Response } from 'express'
 
@@ -20,7 +20,14 @@ export const createAuthController = (authService: AuthService) => {
     res.status(HttpStatus.OK).json(response)
   }
 
-  return { register, login }
+  const verifyEmail = async (req: Request<unknown, unknown, VerifyEmailInput>, res: Response) => {
+    await authService.verifyEmail(req.body)
+    const response = createResponse(AUTH_SUCCESS.EMAIL_VERIFIED)
+
+    res.status(HttpStatus.OK).json(response)
+  }
+
+  return { register, login, verifyEmail }
 }
 
 export type AuthController = ReturnType<typeof createAuthController>

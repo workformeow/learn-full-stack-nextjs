@@ -17,6 +17,7 @@ const toUserCredentials = (user: User): UserCredentials => ({
 
 const toEmailVerification = (user: User): EmailVerification => ({
   userId: user.id,
+  isEmailVerified: user.isEmailVerified,
   expiresAt: user.emailVerificationTokenExpires,
 })
 
@@ -59,10 +60,11 @@ export const createAuthRepository = (dataSource: DataSource) => {
   }
 
   return {
+    create,
     existsByEmail,
     findCredentialsByEmail,
     findVerificationByToken,
-    create,
+    markEmailVerified,
     updateLastLogin,
   }
 }

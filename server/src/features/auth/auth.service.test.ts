@@ -1,6 +1,6 @@
 import { hash } from 'bcryptjs'
 import { describe, expect, it } from 'vitest'
-import { ConflictError, UnauthorizedError } from '@/core/error'
+import { BadRequestError, ConflictError, UnauthorizedError } from '@/core/error'
 import { useTestDb } from '@/core/testing'
 import { ERRORS } from '@/shared/consts'
 import { createAuthRepository } from './auth.repository'
@@ -76,5 +76,39 @@ describe('authService.login', () => {
       .catch((err: unknown) => err)
 
     expect(error).toBeInstanceOf(UnauthorizedError)
+  })
+})
+
+describe('verifyEmail', () => {
+  const TOKEN = 'a'.repeat(64)
+  const seedUnverified = async (expires: Date) => {
+    await authRepo.create({
+      email: 'verify@example.com',
+      password: 'hash',
+      name: null,
+      emailVerificationToken: TOKEN,
+      emailVerificationTokenExpires: expires,
+    })
+  }
+
+  it('marks the email verified and clears the token', async () => {
+    await seedUnverified(new Date(Date.now() + 60_000))
+    await authService.verifyEmail({ token: TOKEN })
+
+    const again = await authRepo.findVerificationByToken(TOKEN)
+    expect(again).toBeNull()
+  })
+
+  it('rejects an unknown token', async () => {
+    const error = await authService.verifyEmail({ token: TOKEN }).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(BadRequestError)
+  })
+
+  it('rejects an expired token', async () => {
+    await seedUnverified(new Date(Date.now() - 60_000))
+    const error = await authService.verifyEmail({ token: TOKEN }).catch((err: unknown) => err)
+
+    expect(error).toBeInstanceOf(BadRequestError)
   })
 })

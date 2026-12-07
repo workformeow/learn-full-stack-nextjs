@@ -3,6 +3,8 @@ import { ERRORS, HttpStatus } from '@/shared/consts'
 type Metadata = Record<string, unknown>
 
 export class AppError extends Error {
+  code?: string
+
   constructor(
     message: string,
     public status: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR,
@@ -11,6 +13,18 @@ export class AppError extends Error {
   ) {
     super(message, options)
     this.name = new.target.name
+  }
+
+  /** e.g. `new UnauthorizedError(AUTH_MESSAGE.TOKEN_EXPIRED).withCode(AuthErrorCode.TOKEN_EXPIRED)` */
+  withCode(code: string): this {
+    this.code = code
+    return this
+  }
+}
+
+export class BadRequestError extends AppError {
+  constructor(message: string, metadata?: Metadata) {
+    super(message, HttpStatus.BAD_REQUEST, metadata)
   }
 }
 
