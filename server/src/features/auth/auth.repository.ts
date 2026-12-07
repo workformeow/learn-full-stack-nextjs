@@ -17,7 +17,6 @@ const toUserCredentials = (user: User): UserCredentials => ({
 
 const toEmailVerification = (user: User): EmailVerification => ({
   userId: user.id,
-  isEmailVerified: user.isEmailVerified,
   expiresAt: user.emailVerificationTokenExpires,
 })
 
@@ -40,6 +39,13 @@ export const createAuthRepository = (dataSource: DataSource) => {
     return toEmailVerification(user)
   }
 
+  const findPublicUserByEmail = async (email: string): Promise<PublicUser | null> => {
+    const user = await repo().findOneBy({ email })
+    if (!user) return null
+
+    return toPublicUser(user)
+  }
+
   const create = async (data: NewUser): Promise<PublicUser> => {
     const draft = repo().create(data)
     const user = await repo().save(draft)
@@ -49,6 +55,13 @@ export const createAuthRepository = (dataSource: DataSource) => {
 
   const updateLastLogin = async (userId: string) => {
     await repo().update(userId, { lastLogin: new Date() })
+  }
+
+  const updateVerificationToken = async (userId: string, token: string, expires: Date) => {
+    await repo().update(userId, {
+      emailVerificationToken: token,
+      emailVerificationTokenExpires: expires,
+    })
   }
 
   const markEmailVerified = async (userId: string) => {
@@ -64,8 +77,10 @@ export const createAuthRepository = (dataSource: DataSource) => {
     existsByEmail,
     findCredentialsByEmail,
     findVerificationByToken,
-    markEmailVerified,
+    findPublicUserByEmail,
     updateLastLogin,
+    updateVerificationToken,
+    markEmailVerified,
   }
 }
 

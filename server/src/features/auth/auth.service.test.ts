@@ -1,6 +1,7 @@
 import { hash } from 'bcryptjs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BadRequestError, ConflictError, UnauthorizedError } from '@/core/error'
+import type { Mailer } from '@/core/mail'
 import { useTestDb } from '@/core/testing'
 import { ERRORS } from '@/shared/consts'
 import { createAuthRepository } from './auth.repository'
@@ -9,7 +10,8 @@ import type { RegisterInput } from './auth.schema'
 
 const db = useTestDb()
 const authRepo = createAuthRepository(db)
-const authService = createAuthService({ authRepo })
+const mailer: Mailer = { send: vi.fn() }
+const authService = createAuthService({ authRepo, mailer })
 
 const input: RegisterInput = {
   email: 'john@test.com',
@@ -34,6 +36,12 @@ describe('authService.register', () => {
     expect(result.user.email).toBe(input.email)
     expect(result.user.name).toBe(input.name)
     expect(result.token).toBeDefined()
+    expect(mailer.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'john@test.com',
+        html: expect.stringContaining('/verify-email?token=') as string,
+      })
+    )
   })
 
   it('throws ConflictError when email already exists', async () => {

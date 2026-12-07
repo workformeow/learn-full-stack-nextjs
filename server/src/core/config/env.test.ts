@@ -11,6 +11,7 @@ describe('envSchema', () => {
       ...requiredTestEnv,
       PORT: 3000,
       BASE_URL: 'http://localhost:3000',
+      FRONTEND_URL: 'http://localhost:4000',
       CORS_ORIGINS: [],
       LOG_LEVEL: 'info',
       LOG_FILE: false,

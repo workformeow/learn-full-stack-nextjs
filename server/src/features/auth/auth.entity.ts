@@ -19,6 +19,5 @@ export type AuthResult = {
 
 export type EmailVerification = {
   userId: string
-  isEmailVerified: boolean
   expiresAt: Date | null
 }

@@ -15,6 +15,7 @@ export const envSchema = z
     NODE_ENV: z.enum(AppEnv),
     PORT: z.coerce.number().int().positive().max(65535).default(3000),
     BASE_URL: z.string().default('http://localhost:3000'),
+    FRONTEND_URL: z.string().default('http://localhost:4000'),
     CORS_ORIGINS: z.string().default('').transform(splitComma),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     LOG_FILE: z.stringbool().default(false),

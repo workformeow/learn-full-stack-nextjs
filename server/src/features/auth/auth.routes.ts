@@ -9,6 +9,11 @@ export const createAuthRouter = (authController: AuthController) => {
   router.post('/register', validateRequest(authSchema.register), authController.register)
   router.post('/login', validateRequest(authSchema.login), authController.login)
   router.post('/verify-email', validateRequest(authSchema.verifyEmail), authController.verifyEmail)
+  router.post(
+    '/resend-verify',
+    validateRequest(authSchema.resendVerification),
+    authController.resendVerification
+  )
 
   return router
 }

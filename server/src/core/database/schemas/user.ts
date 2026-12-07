@@ -17,7 +17,7 @@ export class User {
   @Column({ default: false, type: 'boolean' })
   isEmailVerified: boolean
 
-  @Column({ nullable: true, type: 'text' })
+  @Column({ nullable: true, unique: true, type: 'text' })
   emailVerificationToken: string | null
 
   @Column({ nullable: true, type: 'timestamptz' })

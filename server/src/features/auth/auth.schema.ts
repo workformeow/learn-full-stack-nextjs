@@ -42,12 +42,18 @@ const verifyEmailBody = z.object({
   token,
 })
 
+const resendVerificationBody = z.object({
+  email,
+})
+
 export const authSchema = {
   register: { body: registerBody },
   login: { body: loginBody },
   verifyEmail: { body: verifyEmailBody },
+  resendVerification: { body: resendVerificationBody },
 } as const
 
 export type RegisterInput = z.infer<typeof registerBody>
 export type LoginInput = z.infer<typeof loginBody>
 export type VerifyEmailInput = z.infer<typeof verifyEmailBody>
+export type ResendVerificationInput = z.infer<typeof resendVerificationBody>

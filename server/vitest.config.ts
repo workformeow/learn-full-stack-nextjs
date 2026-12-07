@@ -13,5 +13,6 @@ export default defineConfig({
     env: requiredTestEnv,
     fileParallelism: false,
     globalSetup: './src/core/testing/global-setup.ts',
+    clearMocks: true,
   },
 })
