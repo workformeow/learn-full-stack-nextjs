@@ -29,6 +29,7 @@ export const envSchema = z
     JWT_EXPIRES_IN: z.string().regex(/^\d+[smhdw]$/),
     RESEND_API_KEY: z.string().startsWith('re_').optional(),
     MAIL_FROM: z.string().min(1),
+    MAIL_REDIRECT_TO: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === AppEnv.PRODUCTION && !env.RESEND_API_KEY) {
@@ -53,6 +54,8 @@ const parseEnv = (): Env => {
 }
 
 const loadEnvFile = () => {
+  if (process.env.NODE_ENV === AppEnv.TEST) return
+
   if (!existsSync(ENV_FILE)) {
     console.info(`[Config] No ${ENV_FILE} found, using process environment`)
     return
