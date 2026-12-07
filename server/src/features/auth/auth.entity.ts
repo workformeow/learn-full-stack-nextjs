@@ -16,3 +16,8 @@ export type AuthResult = {
   user: PublicUser
   token: string
 }
+
+export type EmailVerification = {
+  userId: string
+  expiresAt: Date | null
+}

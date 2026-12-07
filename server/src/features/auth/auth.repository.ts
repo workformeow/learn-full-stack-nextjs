@@ -1,5 +1,5 @@
 import { User } from '@/core/database'
-import type { NewUser, PublicUser, UserCredentials } from './auth.entity'
+import type { EmailVerification, NewUser, PublicUser, UserCredentials } from './auth.entity'
 import type { DataSource } from 'typeorm'
 
 const toPublicUser = (user: User): PublicUser => ({
@@ -15,6 +15,11 @@ const toUserCredentials = (user: User): UserCredentials => ({
   passwordHash: user.password,
 })
 
+const toEmailVerification = (user: User): EmailVerification => ({
+  userId: user.id,
+  expiresAt: user.emailVerificationTokenExpires,
+})
+
 export const createAuthRepository = (dataSource: DataSource) => {
   const repo = () => dataSource.getRepository(User)
 
@@ -25,6 +30,13 @@ export const createAuthRepository = (dataSource: DataSource) => {
     if (!user) return null
 
     return toUserCredentials(user)
+  }
+
+  const findVerificationByToken = async (token: string): Promise<EmailVerification | null> => {
+    const user = await repo().findOneBy({ emailVerificationToken: token })
+    if (!user) return null
+
+    return toEmailVerification(user)
   }
 
   const create = async (data: NewUser): Promise<PublicUser> => {
@@ -38,9 +50,18 @@ export const createAuthRepository = (dataSource: DataSource) => {
     await repo().update(userId, { lastLogin: new Date() })
   }
 
+  const markEmailVerified = async (userId: string) => {
+    await repo().update(userId, {
+      isEmailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationTokenExpires: null,
+    })
+  }
+
   return {
     existsByEmail,
     findCredentialsByEmail,
+    findVerificationByToken,
     create,
     updateLastLogin,
   }
